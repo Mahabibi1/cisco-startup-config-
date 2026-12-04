@@ -1,1 +1,142 @@
-
+!
+version 12.4
+!
+hostname PPPoE-2811
+!
+service timestamps debug datetime msec
+service timestamps log datetime msec
+service password-encryption
+!
+no ip source-route
+ip cef
+ipv6 unicast-routing
+ipv6 cef
+!
+aaa new-model
+aaa authentication login default local
+aaa authentication ppp default local
+aaa authorization network default local
+aaa session-id common
+!
+username admin privilege 15 secret ALTERE-SENHA 
+!
+ip domain name network.lab
+ip name-server 8.8.8.8
+ip name-server 8.8.4.4
+!
+!
+interface Loopback0
+ description PPPoE-CONCENTRATOR
+ ip address 10.255.255.1 255.255.255.255
+!
+!
+interface FastEthernet0/0
+ description UPLINK-network
+ ip address 192.168.250.4 255.255.255.248
+ no ip redirects
+ no ip proxy-arp
+ no shutdown
+!
+!
+interface FastEthernet0/1
+ description PPPoE-ACCESS
+ no ip address
+ no ip redirects
+ no ip proxy-arp
+ pppoe enable group PPPOE
+ no shutdown
+!
+!
+ip local pool PPPoE-IPV4 10.10.0.10 10.10.255.254
+!
+!
+bba-group pppoe PPPOE
+ virtual-template 1
+!
+!
+interface Virtual-Template1
+ description PPPoE-USERS
+ ip unnumbered Loopback0
+ peer default ip address pool PPPoE-IPV4
+ mtu 1492
+ ppp authentication chap pap
+ ppp ipcp dns 8.8.8.8 8.8.4.4
+!
+!
+! IPv6 /48
+!
+ipv6 general-prefix GLOBAL 2001:41F0:4060::/48
+!
+ipv6 local pool PPPoE-IPV6 2001:41F0:4060:1000::/52 64
+!
+!
+! DHCPv6-PD
+!
+ipv6 dhcp pool PPPoE-DHCPV6
+ prefix-delegation pool PPPoE-IPV6
+ dns-server 2001:4860:4860::8888
+ dns-server 2001:4860:4860::8844
+ domain-name network.lab
+!
+!
+interface Virtual-Template1
+ ipv6 enable
+ no ipv6 nd ra suppress
+ ipv6 nd managed-config-flag
+ ipv6 nd other-config-flag
+ ipv6 dhcp server PPPoE-DHCPV6
+!
+!
+! ACL
+!
+ip access-list extended PPPOE-IN
+ remark ANTI-SPOOFING
+ deny ip 0.0.0.0 0.255.255.255 any
+ deny ip 127.0.0.0 0.255.255.255 any
+ deny ip 169.254.0.0 0.0.255.255 any
+ deny ip 172.16.0.0 0.15.255.255 any
+ deny ip 192.168.0.0 0.0.255.255 any
+ permit icmp any any
+ permit udp any any eq domain
+ permit tcp any any eq domain
+ permit tcp any any established
+ permit ip any any
+!
+interface Virtual-Template1
+ ip access-group PPPOE-IN in
+!
+!
+! SSH
+!
+ip access-list standard SSH-MGMT
+ permit 192.168.120.0 0.0.0.255
+ permit 192.168.250.0 0.0.0.7
+ deny any
+!
+crypto key generate rsa
+ip ssh version 2
+ip ssh time-out 60
+ip ssh authentication-retries 3
+!
+line con 0
+ login authentication default
+ exec-timeout 10 0
+ logging synchronous
+!
+line aux 0
+ no exec
+!
+line vty 0 4
+ login authentication default
+ access-class SSH-MGMT in
+ transport input ssh
+ exec-timeout 10 0
+!
+!
+no ip http server
+no ip http secure-server
+no cdp run
+!
+logging buffered 8192 warnings
+!
+end
