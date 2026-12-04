@@ -1,0 +1,1023 @@
+version 15.5
+no service pad
+service tcp-keepalives-in
+service tcp-keepalives-out
+service timestamps debug datetime msec
+service timestamps log datetime localtime
+!
+!
+hostname RIB015429
+!
+boot-start-marker
+boot-end-marker
+!
+!
+card type e1 0 0
+logging buffered informational
+!
+!
+!
+aaa new-model
+!
+!
+!
+!
+!
+!
+!
+!
+aaa session-id common
+ethernet lmi ce
+network-clock-participate wic 0 
+network-clock-select 1 E1 0/0/0
+!
+!
+!
+!
+!
+!
+no ip source-route
+!
+!
+!
+!
+!
+!
+!
+!
+!
+!
+
+
+!
+no ip dhcp use vrf connected
+ip dhcp excluded-address 10.217.125.129 10.217.125.131
+!
+ip dhcp pool VLAN 201 ToIP
+ network 10.217.125.128 255.255.255.192
+ default-router 10.217.125.131 
+ option 150 ip 10.57.228.5 10.225.228.10 
+!
+!
+!
+no ip domain lookup
+ip multicast-routing 
+ip cef
+no ipv6 cef
+multilink bundle-name authenticated
+!
+!
+!
+stcapp ccm-group 100
+!
+stcapp feature access-code
+!
+!
+!
+!
+!
+!
+trunk group PSTN
+!
+!
+!
+voice-card 0
+ dspfarm
+ dsp services dspfarm
+ no local-bypass
+!
+!
+no voice hunt dest-out-of-order
+no voice hunt normal-unspecified
+no voice call carrier capacity active
+!
+voice service voip
+ allow-connections h323 to h323
+ allow-connections h323 to sip
+ allow-connections sip to h323
+ allow-connections sip to sip
+ fax protocol t38 version 0 ls-redundancy 0 hs-redundancy 0 fallback none
+ h323
+  call preserve 
+!
+voice class codec 1
+ codec preference 1 g711ulaw
+ codec preference 2 g729r8
+!
+voice class h323 1
+  h225 timeout tcp establish 3
+!
+!
+!
+!
+voice register global
+ default mode
+ no allow-hash-in-dn
+ max-dn 200
+ max-pool 58
+!
+voice hunt-group 1 parallel
+ final 7175429410
+ list 7175429200,7175429201,7175429202,7175429203,7175429204
+ pilot 7175429400 
+ preference 5 secondary 9
+!
+!
+voice hunt-group 2 parallel
+ list 7175429210,7175429211,7175429212,7175429213,7175429214,7175429215,7175429216,7175429217,7175429218,7175429219,7175429220
+ pilot 7175429410 
+ preference 5 secondary 9
+!
+!
+!
+!
+voice translation-rule 1
+ rule 1 /4650/ /7175429400/
+ rule 2 /4651/ /7175429275/
+ rule 3 /4652/ /7175429276/
+ rule 5 /4699/ /7175429299/
+ rule 6 /4698/ /7175429298/
+!
+voice translation-rule 2
+ rule 1 /^61/ /0/
+ rule 2 /\(..........\)/ /0021\1/
+ rule 3 reject /00141133047000/
+ rule 4 reject /00141132503400/
+ rule 5 reject /00141132403000/
+!
+!
+voice translation-profile PSTN-IN
+translate calling 2
+translate called 1
+!
+!
+!
+!
+application
+ global
+  service alternate default
+ !
+!
+license udi pid CISCO2911/K9 sn FTX1706AKQU
+license accept end user agreement
+license boot module c2900 technology-package uck9
+hw-module pvdm 0/1
+!
+!
+!
+!
+redundancy
+!
+!
+controller E1 0/0/0
+ framing NO-CRC4 
+ ds0-group 0 timeslots 1-15,17-31 type r2-digital r2-compelled ani
+ cas-custom 0
+  country brazil
+  collect-call-enable
+  answer-signal group-b 1
+  dnis-digits min 1 max 32
+  ani-digits min 1 max 32
+  trunk-group PSTN
+ description EBT (61) 32984650
+no cdp run
+!
+track 1 ip sla 1 reachability
+ delay down 30 up 30
+!
+track 2 ip sla 2 reachability
+ delay down 30 up 30
+!
+track 15 list boolean or
+ object 1
+ object 2
+!
+!
+class-map match-any VOIP
+ match access-group name ACL-VOIP
+class-map match-any BULK
+ match access-group name ACL-BULK
+class-map match-any BULK-IN
+ match ip dscp af11 
+class-map match-any CRITICO
+ match access-group name ACL-CRITICO
+class-map match-any VIDEO
+ match access-group name ACL-VIDEO
+class-map match-all VCONF
+ match access-group name ACL-VCONF
+ match ip dscp af41 
+class-map match-any VOIP-VCONF-IN
+ match ip dscp ef 
+ match ip dscp cs5 
+class-map match-any SUPORTE
+ match access-group name ACL-SUPORTE
+ match access-group name ACL-SINALIZACAO
+ match access-group name ACL-BGP
+ match access-group name ACL-IPSLA
+class-map match-any PRIORITARIO
+ match access-group name ACL-PRIORITARIO
+class-map match-any CRITICO-IN
+ match ip dscp af31 
+class-map match-any SUPORTE-IN
+ match ip dscp cs2 
+class-map match-any PRIORITARIO-IN
+ match ip dscp af32 
+class-map match-any VIDEO-IN
+ match ip dscp af42 
+!
+policy-map CE-to-PE
+ class VOIP
+  priority percent 19
+  police cir percent 19
+   conform-action set-dscp-transmit ef
+   exceed-action drop 
+  compress header ip rtp
+ class VCONF
+  police cir 240000 bc 45000 be 90000
+   conform-action set-dscp-transmit af41
+   exceed-action drop 
+  compress header ip rtp
+ class VIDEO
+  police cir 240000 bc 45000 be 90000
+   conform-action set-dscp-transmit af41
+   exceed-action drop 
+ class CRITICO
+  police cir percent 8
+   conform-action set-dscp-transmit af31
+   exceed-action set-dscp-transmit af12
+ class PRIORITARIO
+  police cir percent 13
+   conform-action set-dscp-transmit af32
+   exceed-action set-dscp-transmit af12
+ class BULK
+  police cir percent 5
+   conform-action set-dscp-transmit af11
+   exceed-action set-dscp-transmit af12
+ class SUPORTE
+  bandwidth percent 1 
+  set ip dscp cs2
+ class class-default
+  fair-queue
+  set ip dscp af12
+  random-detect dscp-based
+policy-map ITAU-MGNT
+ class VOIP-VCONF-IN
+ class VIDEO-IN
+ class CRITICO-IN
+ class PRIORITARIO-IN
+ class BULK-IN
+ class SUPORTE-IN
+!
+!
+dlsw local-peer peer-id 10.217.125.1
+dlsw remote-peer 0 tcp 106.32.0.77 cost 5
+dlsw remote-peer 0 tcp 105.32.0.77 cost 1
+dlsw transparent switch-support
+!
+!
+!
+interface Loopback0
+ description LOOPBACK TFN
+ ip address 186.200.101.75 255.255.255.255
+ no ip redirects
+ no ip unreachables
+ no ip proxy-arp
+!
+interface Loopback100
+ description LOOPBACK BANCO ITAU
+ ip address 10.217.125.229 255.255.255.255
+ no ip redirects
+ no ip unreachables
+ no ip proxy-arp
+!
+interface Multilink1
+ description INTERFACE WAN TFN
+ bandwidth 1024
+ ip address 186.239.205.42 255.255.255.252
+ ip access-group WAN_101 out
+ ip flow ingress
+ ip flow egress
+ ppp multilink
+ ppp multilink interleave
+ ppp multilink group 1
+ ppp multilink fragment delay 10
+ no cdp enable
+ service-policy input ITAU-MGNT
+ service-policy output CE-to-PE
+!
+interface Embedded-Service-Engine0/0
+ no ip address
+ shutdown
+!
+interface GigabitEthernet0/0
+ description INTERFACE GIGA RIB015429
+ mac-address 0000.1111.0000
+ no ip address
+ no ip redirects
+ no ip unreachables
+ no ip proxy-arp
+ duplex full
+ speed 100
+ no cdp enable
+!
+interface GigabitEthernet0/0.200
+ description INTERFACE PRINCIPAL AGENCIA
+ encapsulation dot1Q 200
+ ip address 10.217.125.1 255.255.255.128
+ ip access-group LAN_102 in
+ no ip redirects
+ no ip unreachables
+ no ip proxy-arp
+ ip multicast boundary 1
+ standby 1 ip 10.217.125.3
+ standby 1 priority 105
+ standby 1 preempt
+ dlsw transparent redundancy-enable 9999.9999.9999 master-priority 1
+ dlsw transparent map local-mac 0200.1a00.7d80  remote-mac 0200.1a00.7d80 neighbor 0000.2222.0000
+ dlsw transparent map local-mac 0200.6c00.7d80  remote-mac 0200.6c00.7d80 neighbor 0000.2222.0000
+ dlsw transparent map local-mac 0200.4c00.7d80  remote-mac 0200.4c00.7d80 neighbor 0000.2222.0000
+!
+interface GigabitEthernet0/0.201
+ description INTERFACE VoIP
+ encapsulation dot1Q 201
+ ip address 10.217.125.129 255.255.255.192
+ ip access-group LAN_102 in
+ ip helper-address 10.217.125.21
+ ip helper-address 10.217.125.22
+ no ip redirects
+ no ip unreachables
+ no ip proxy-arp
+ standby 2 ip 10.217.125.131
+ standby 2 priority 105
+ standby 2 preempt
+ h323-gateway voip interface
+ h323-gateway voip bind srcaddr 10.217.125.129
+!
+interface GigabitEthernet0/0.202
+ description INTERFACE WiFi
+ encapsulation dot1Q 202
+ ip address 10.217.125.193 255.255.255.224
+ ip access-group LAN_102 in
+ ip helper-address 10.217.125.21
+ ip helper-address 10.217.125.22
+ no ip redirects
+ no ip unreachables
+ no ip proxy-arp
+ standby 3 ip 10.217.125.195
+ standby 3 priority 105
+ standby 3 preempt
+!
+interface GigabitEthernet0/1
+ no ip address
+ duplex auto
+ speed auto
+!
+interface GigabitEthernet0/2
+ description Interligacao roteadores 
+ bandwidth 2000
+ ip address 10.217.125.225 255.255.255.252
+ no ip redirects
+ no ip proxy-arp
+ duplex auto
+ speed auto
+!
+interface Serial0/1/0
+ description LINK MPLS
+ bandwidth 1024
+ no ip address
+ ip access-group WAN_101 out
+ no ip redirects
+ no ip unreachables
+ no ip proxy-arp
+ ip flow ingress
+ ip flow egress
+ encapsulation ppp
+ no peer neighbor-route
+ ntp broadcast client
+ ppp multilink
+ ppp multilink group 1
+ down-when-looped
+!
+interface Async1
+ no ip address
+ encapsulation slip
+ shutdown
+!
+!
+router ospf 1
+ router-id 10.217.125.1
+ redistribute connected subnets
+ network 10.217.125.0 0.0.0.127 area 0
+ network 10.217.125.224 0.0.0.3 area 0
+ default-information originate
+!
+ip local policy route-map dlsw-critico
+ip forward-protocol nd
+!
+no ip http server
+no ip http secure-server
+ip flow-export source Loopback0
+!
+ip tftp source-interface GigabitEthernet0/0.201
+ip route 0.0.0.0 0.0.0.0 186.239.205.41 track 15
+ip route 10.217.125.0 255.255.255.0 Null0
+ip route 186.238.42.107 255.255.255.255 Multilink1 186.239.205.41
+ip route 187.9.227.70 255.255.255.255 Multilink1 186.239.205.41
+ip route 189.57.97.43 255.255.255.255 Multilink1 186.239.205.41
+ip route 200.204.1.4 255.255.255.255 Multilink1 186.239.205.41
+ip tacacs source-interface GigabitEthernet0/0.200
+!
+ip access-list extended ACL-BULK
+ permit udp any host 10.58.57.192
+ permit tcp any host 10.58.57.192
+ permit udp any host 105.64.14.77
+ permit tcp any host 105.64.14.77
+ permit udp any host 105.64.14.78
+ permit tcp any host 105.64.14.78
+ permit udp any host 105.64.14.144
+ permit tcp any host 105.64.14.144
+ permit udp any host 105.64.14.145
+ permit tcp any host 105.64.14.145
+ permit udp any host 105.64.14.54
+ permit tcp any host 105.64.14.54
+ permit udp any host 105.64.14.99
+ permit tcp any host 105.64.14.99
+ permit udp any host 105.64.14.104
+ permit tcp any host 105.64.14.104
+ permit udp any host 105.64.14.108
+ permit tcp any host 105.64.14.108
+ permit udp any host 105.64.14.112
+ permit tcp any host 105.64.14.112
+ permit udp any host 105.64.14.116
+ permit tcp any host 105.64.14.116
+ permit udp any host 105.64.14.120
+ permit tcp any host 105.64.14.120
+ permit udp any host 105.64.14.149
+ permit tcp any host 105.64.14.149
+ permit udp any host 105.64.14.184
+ permit tcp any host 105.64.14.184
+ permit udp any host 105.64.14.189
+ permit tcp any host 105.64.14.189
+ permit udp any host 105.64.14.197
+ permit tcp any host 105.64.14.197
+ permit udp any host 105.64.14.201
+ permit tcp any host 105.64.14.201
+ permit udp any host 105.64.14.215
+ permit tcp any host 105.64.14.215
+ permit udp any host 105.64.14.222
+ permit tcp any host 105.64.14.222
+ permit udp any host 105.64.14.226
+ permit tcp any host 105.64.14.226
+ip access-list extended ACL-CRITICO
+ permit tcp any any eq 2065
+ permit tcp any any eq 2067
+ permit tcp any 172.23.33.0 0.0.0.255 eq 25000
+ip access-list extended ACL-IPSLA
+ permit icmp any host 186.238.42.107
+ permit icmp any host 189.57.97.43
+ permit icmp any host 187.9.227.70
+ip access-list extended ACL-PRIORITARIO
+ permit tcp any 10.32.0.0 0.31.255.255 eq www
+ permit tcp any 10.32.0.0 0.31.255.255 eq 443
+ permit tcp any 10.72.0.0 0.7.255.255 eq www
+ permit tcp any 10.72.0.0 0.7.255.255 eq 443
+ permit tcp any 10.80.0.0 0.7.255.255 eq www
+ permit tcp any 10.80.0.0 0.7.255.255 eq 443
+ permit tcp any 128.1.0.0 0.0.255.255 eq www
+ permit tcp any 128.1.0.0 0.0.255.255 eq 443
+ permit tcp any 128.100.0.0 0.0.255.255 eq www
+ permit tcp any 128.100.0.0 0.0.255.255 eq 443
+ permit tcp any 172.16.0.0 0.15.255.255 eq www
+ permit tcp any 172.16.0.0 0.15.255.255 eq 443
+ permit tcp any 200.196.144.0 0.0.15.255 eq www
+ permit tcp any 200.196.144.0 0.0.15.255 eq 443
+ip access-list extended ACL-SINALIZACAO
+ permit tcp any any eq 1720
+ permit tcp any eq 1720 any
+ permit udp any any eq 1719
+ permit udp any eq 1719 any
+ permit udp any any eq 1718
+ permit udp any eq 1718 any
+ip access-list extended ACL-SUPORTE
+ permit udp any any eq snmp
+ permit udp any eq snmp any
+ permit udp any any eq snmptrap
+ permit udp any eq snmptrap any
+ permit tcp any any eq tacacs
+ permit tcp any eq tacacs any
+ permit tcp any any eq telnet
+ permit tcp any eq telnet any
+ permit udp any any eq tftp
+ permit udp any eq tftp any
+ permit tcp any any eq 22
+ permit tcp any eq 22 any
+ permit udp any any eq ntp
+ permit udp any eq ntp any
+ip access-list extended ACL-VCONF
+ permit ip 10.217.125.0 0.0.0.127 any
+ip access-list extended ACL-VIDEO
+ permit ip 10.217.125.192 0.0.0.31 any
+ip access-list extended ACL-VOIP
+ permit ip 10.217.125.128 0.0.0.63 any
+ip access-list extended LAN_102
+ permit icmp any any
+ permit tcp any host 10.34.182.101 eq telnet
+ permit tcp 105.32.0.0 0.0.255.255 any eq telnet
+ permit tcp 106.32.0.0 0.0.255.255 any eq telnet
+ permit tcp 10.217.125.0 0.0.0.3 any eq telnet
+ deny   tcp any any eq telnet
+ permit ip any any
+ip access-list extended WAN_101
+ permit icmp any any echo-reply
+ permit icmp host 105.32.25.131 any
+ permit tcp any any eq telnet established
+ permit tcp any host 10.34.182.101 eq telnet
+ permit ip any 105.64.14.0 0.0.0.255
+ permit ip any 106.64.14.0 0.0.0.255
+ permit ip any 10.57.224.0 0.0.3.255
+ permit ip any 10.225.228.0 0.0.3.255
+ permit ip any 10.81.224.0 0.0.3.255
+ permit ip any 10.57.228.0 0.0.1.255
+ permit ip any 10.81.228.0 0.0.1.255
+ permit ip any 172.31.10.192 0.0.0.63
+ permit udp any any dscp ef
+ deny   tcp any any eq telnet
+ deny   icmp any any
+ deny   tcp any any eq 139
+ deny   tcp any any eq 2136
+ deny   ip any 10.146.0.0 0.1.255.255
+ deny   ip any 10.148.0.0 0.3.255.255
+ deny   ip any 10.152.0.0 0.1.255.255
+ deny   ip any 10.154.0.0 0.0.255.255
+ deny   ip any 10.201.0.0 0.0.255.255
+ deny   ip any 10.202.0.0 0.1.255.255
+ deny   ip any 10.204.0.0 0.3.255.255
+ deny   ip any 10.208.0.0 0.3.255.255
+ deny   ip any 10.212.0.0 0.1.255.255
+ deny   ip any 10.214.0.0 0.0.255.255
+ deny   ip any 10.216.0.0 0.3.255.255
+ deny   ip any 10.220.0.0 0.1.255.255
+ deny   ip any 10.222.0.0 0.0.255.255
+ deny   ip any 105.64.0.0 0.31.255.255
+ deny   ip any 105.96.0.0 0.31.255.255
+ deny   ip any 105.128.0.0 0.31.255.255
+ deny   ip any 105.160.0.0 0.31.255.255
+ deny   ip any 105.192.0.0 0.63.255.255
+ deny   ip any 106.64.0.0 0.31.255.255
+ deny   ip any 106.96.0.0 0.31.255.255
+ deny   ip any 106.128.0.0 0.31.255.255
+ deny   ip any 106.160.0.0 0.31.255.255
+ deny   ip any 106.192.0.0 0.63.255.255
+ deny   ip any 107.64.0.0 0.31.255.255
+ deny   ip any 107.96.0.0 0.31.255.255
+ deny   ip any 107.128.0.0 0.31.255.255
+ deny   ip any 107.160.0.0 0.31.255.255
+ deny   ip any 107.192.0.0 0.63.255.255
+ permit ip any any
+!
+ip sla 1
+ icmp-echo 186.238.42.107 source-interface Loopback100
+ request-data-size 10
+ threshold 4000
+ timeout 4000
+ frequency 4
+ip sla schedule 1 life forever start-time now
+ip sla 2
+ icmp-echo 187.9.227.70 source-interface Loopback100
+ request-data-size 10
+ threshold 4000
+ timeout 4000
+ frequency 4
+ip sla schedule 2 life forever start-time now
+!
+route-map dlsw-critico permit 10
+ match ip address ACL-CRITICO
+ set ip precedence flash
+ set ip tos max-throughput
+!
+!
+snmp-server community ytaxw2 RO 20
+snmp-server community xnowpl RW 30
+snmp-server community cimobe RO 30
+snmp-server community cingirbe RW 30
+snmp-server community CPrimeAssur@ncero RO 40
+snmp-server community CPrimeAssur@nce RW 40
+snmp-server enable traps snmp authentication linkdown linkup coldstart warmstart
+snmp-server enable traps vrrp
+snmp-server enable traps pfr
+snmp-server enable traps flowmon
+snmp-server enable traps transceiver all
+snmp-server enable traps ds1
+snmp-server enable traps call-home message-send-fail server-fail
+snmp-server enable traps tty
+snmp-server enable traps eigrp
+snmp-server enable traps ospf state-change
+snmp-server enable traps ospf errors
+snmp-server enable traps ospf retransmit
+snmp-server enable traps ospf lsa
+snmp-server enable traps ospf cisco-specific state-change nssa-trans-change
+snmp-server enable traps ospf cisco-specific state-change shamlink interface
+snmp-server enable traps ospf cisco-specific state-change shamlink neighbor
+snmp-server enable traps ospf cisco-specific errors
+snmp-server enable traps ospf cisco-specific retransmit
+snmp-server enable traps ospf cisco-specific lsa
+snmp-server enable traps gatekeeper
+snmp-server enable traps xgcp
+snmp-server enable traps license
+snmp-server enable traps envmon
+snmp-server enable traps flash insertion removal low-space
+snmp-server enable traps auth-framework sec-violation auth-fail
+snmp-server enable traps c3g
+snmp-server enable traps LTE
+snmp-server enable traps ds3
+snmp-server enable traps adslline
+snmp-server enable traps vdsl2line
+snmp-server enable traps icsudsu
+snmp-server enable traps isdn call-information
+snmp-server enable traps isdn layer2
+snmp-server enable traps isdn chan-not-avail
+snmp-server enable traps isdn ietf
+snmp-server enable traps ds0-busyout
+snmp-server enable traps ds1-loopback
+snmp-server enable traps energywise
+snmp-server enable traps vstack
+snmp-server enable traps mac-notification
+snmp-server enable traps trustsec-sxp conn-srcaddr-err msg-parse-err conn-config-err binding-err conn-up conn-down binding-expn-fail oper-nodeid-change binding-conflict
+snmp-server enable traps bgp cbgp2
+snmp-server enable traps isis
+snmp-server enable traps ospfv3 state-change
+snmp-server enable traps ospfv3 errors
+snmp-server enable traps aaa_server
+snmp-server enable traps atm subif
+snmp-server enable traps cef resource-failure peer-state-change peer-fib-state-change inconsistency
+snmp-server enable traps memory bufferpeak
+snmp-server enable traps cnpd
+snmp-server enable traps config-copy
+snmp-server enable traps config
+snmp-server enable traps config-ctid
+snmp-server enable traps entity-ext
+snmp-server enable traps entity
+snmp-server enable traps fru-ctrl
+snmp-server enable traps resource-policy
+snmp-server enable traps event-manager
+snmp-server enable traps frame-relay multilink bundle-mismatch
+snmp-server enable traps frame-relay
+snmp-server enable traps frame-relay subif
+snmp-server enable traps hsrp
+snmp-server enable traps ipmulticast
+snmp-server enable traps mempool
+snmp-server enable traps msdp
+snmp-server enable traps mvpn
+snmp-server enable traps nhrp nhs
+snmp-server enable traps nhrp nhc
+snmp-server enable traps nhrp nhp
+snmp-server enable traps nhrp quota-exceeded
+snmp-server enable traps pim neighbor-change rp-mapping-change invalid-pim-message
+snmp-server enable traps pppoe
+snmp-server enable traps cpu threshold
+snmp-server enable traps rsvp
+snmp-server enable traps syslog
+snmp-server enable traps l2tun session
+snmp-server enable traps l2tun pseudowire status
+snmp-server enable traps vtp
+snmp-server enable traps waas 
+snmp-server enable traps pki
+snmp-server enable traps ethernet cfm cc mep-up mep-down cross-connect loop config
+snmp-server enable traps ethernet cfm crosscheck mep-missing mep-unknown service-up
+snmp-server enable traps ethernet evc status create delete
+snmp-server enable traps bstun
+snmp-server enable traps dlsw
+snmp-server enable traps ipsla
+snmp-server enable traps stun
+snmp-server enable traps bfd
+snmp-server enable traps mpls traffic-eng
+snmp-server enable traps mpls fast-reroute protected
+snmp-server enable traps mpls rfc ldp
+snmp-server enable traps mpls ldp
+snmp-server enable traps pw vc
+snmp-server enable traps lisp
+snmp-server enable traps ipmobile
+snmp-server enable traps snasw alert isr topology cp-cp port link dlus
+snmp-server enable traps dial
+snmp-server enable traps dsp card-status
+snmp-server enable traps dsp oper-state
+snmp-server enable traps dsp video-usage
+snmp-server enable traps dsp video-out-of-resource
+snmp-server enable traps rf
+snmp-server enable traps bulkstat collection transfer
+snmp-server enable traps vrfmib vrf-up vrf-down vnet-trunk-up vnet-trunk-down
+snmp-server enable traps ethernet cfm alarm
+snmp-server enable traps mpls vpn
+snmp-server enable traps ccme
+snmp-server enable traps srst
+snmp-server enable traps voice
+snmp-server enable traps dnis
+snmp-server host 10.57.229.90 CPrimeAssur@ncero 
+snmp-server host 10.238.26.177 public 
+snmp-server host 10.238.66.142 public 
+tacacs-server host 172.20.4.254
+tacacs-server host 172.20.8.254
+tacacs-server key 7 071B33585E000157
+access-list 1 permit 239.195.0.0 0.0.0.31
+access-list 20 permit 10.48.33.58
+access-list 20 permit 200.153.1.107
+access-list 20 permit 200.153.1.108
+access-list 20 permit 200.153.1.109
+access-list 20 permit 10.81.21.1
+access-list 20 permit 10.225.229.81
+access-list 20 permit 200.204.2.109
+access-list 20 permit 10.58.25.179
+access-list 20 permit 200.153.1.157
+access-list 20 permit 10.57.229.0 0.0.0.255
+access-list 20 permit 10.238.26.0 0.0.1.255
+access-list 20 permit 10.238.66.0 0.0.1.255
+access-list 20 permit 105.32.17.0 0.0.0.255
+access-list 20 permit 105.32.25.0 0.0.0.255
+access-list 20 permit 105.64.14.0 0.0.0.255
+access-list 20 permit 106.32.17.0 0.0.0.255
+access-list 20 permit 106.32.25.0 0.0.0.255
+access-list 20 permit 192.168.156.0 0.0.0.255
+access-list 20 permit 192.168.213.0 0.0.0.255
+access-list 20 permit 201.93.48.0 0.0.0.255
+access-list 20 permit 187.100.253.0 0.0.0.255
+access-list 20 permit 186.239.243.248 0.0.0.7
+access-list 30 permit 10.48.33.58
+access-list 30 permit 10.81.21.1
+access-list 30 permit 192.168.156.141
+access-list 30 permit 105.32.17.0 0.0.0.255
+access-list 30 permit 105.32.25.0 0.0.0.255
+access-list 30 permit 106.32.17.0 0.0.0.255
+access-list 30 permit 106.32.25.0 0.0.0.255
+access-list 30 permit 10.54.36.0 0.0.3.255
+access-list 30 permit 10.81.24.0 0.0.3.255
+access-list 30 permit 10.75.164.0 0.0.0.255
+access-list 30 permit 186.239.243.248 0.0.0.7
+access-list 40 permit 10.57.229.87
+access-list 40 permit 10.57.229.90
+!
+!
+!
+control-plane
+!
+!
+voice-port 0/0/0:0
+ translation-profile incoming PSTN-IN
+ echo-cancel coverage 64
+ cptone BR
+!
+voice-port 0/2/0
+ cptone BR
+ timeouts ringing infinity
+!
+voice-port 0/2/1
+ cptone BR
+ timeouts ringing infinity
+!
+voice-port 0/2/2
+ cptone BR
+ timeouts ringing infinity
+!
+voice-port 0/2/3
+ cptone BR
+ timeouts ringing infinity
+ !
+ !
+ !
+ !
+!
+mgcp
+mgcp call-agent 10.57.228.6 2427 service-type mgcp version 0.1
+mgcp dtmf-relay voip codec all mode out-of-band
+mgcp rtp unreachable timeout 1000 action notify
+mgcp modem passthrough voip mode nse
+mgcp package-capability rtp-package
+mgcp package-capability sst-package
+mgcp package-capability pre-package
+no mgcp package-capability res-package
+no mgcp timer receive-rtcp
+mgcp sdp simple
+mgcp fax t38 inhibit
+mgcp bind control source-interface GigabitEthernet0/0.201
+mgcp bind media source-interface GigabitEthernet0/0.201
+mgcp behavior rsip-range tgcp-only
+mgcp behavior comedia-role none
+mgcp behavior comedia-check-media-src disable
+mgcp behavior comedia-sdp-force disable
+!
+mgcp profile default
+!
+sccp local GigabitEthernet0/0.201
+sccp ccm 10.57.228.4 identifier 1 version 7.0 
+sccp ccm 10.57.228.6 identifier 3 version 7.0 
+sccp ccm 10.225.228.9 identifier 4 version 7.0 
+sccp ccm 10.225.228.8 identifier 2 version 7.0 
+sccp
+!
+sccp ccm group 1
+ associate ccm 1 priority 1
+ associate ccm 2 priority 2
+ associate ccm 3 priority 3
+ associate ccm 4 priority 4
+ associate profile 1 register 5429-CFB
+!
+ccm-manager music-on-hold
+!
+ccm-manager fallback-mgcp 
+ccm-manager redundant-host 10.225.228.9
+ccm-manager mgcp
+no ccm-manager fax protocol cisco
+ccm-manager config server 10.57.228.6 10.225.228.9 
+ccm-manager config
+!
+dspfarm profile 1 conference  
+ codec g729br8
+ codec g729r8
+ codec g729abr8
+ codec g729ar8
+ codec g711alaw
+ codec g711ulaw
+ maximum sessions 3
+ associate application SCCP
+!
+dial-peer voice 1 pots
+ trunkgroup PSTN
+ call-block translation-profile incoming PSTN-IN
+ incoming called-number .
+ direct-inward-dial
+!
+dial-peer voice 100 voip
+ preference 1
+ destination-pattern 7175429...$
+ modem passthrough nse codec g711ulaw
+ session target ipv4:10.57.228.4
+ voice-class codec 1  
+ voice-class h323 1
+ ip qos dscp cs3 signaling
+ no vad
+!
+dial-peer voice 101 voip
+ preference 2
+ destination-pattern 7175429...$
+ modem passthrough nse codec g711ulaw
+ session target ipv4:10.225.228.8
+ voice-class codec 1  
+ voice-class h323 1
+ ip qos dscp cs3 signaling
+ no vad
+!
+dial-peer voice 275 pots
+ description fax 1
+ service mgcpapp
+ destination-pattern 7175429275
+ port 0/2/0
+!
+dial-peer voice 200 pots
+ trunkgroup PSTN
+ description SAIDA PSTN
+ destination-pattern 0T
+!
+dial-peer voice 400 voip
+ preference 1
+ destination-pattern 7175429400$
+ modem passthrough nse codec g711ulaw
+ session target ipv4:10.57.228.4
+ voice-class codec 1  
+ voice-class h323 1
+ ip qos dscp cs3 signaling
+ no vad
+!
+dial-peer voice 401 voip
+ preference 2
+ destination-pattern 7175429400$
+ modem passthrough nse codec g711ulaw
+ session target ipv4:10.225.228.8
+ voice-class codec 1  
+ voice-class h323 1
+ ip qos dscp cs3 signaling
+ no vad
+!
+dial-peer voice 410 voip
+ preference 1
+ destination-pattern 7175429410$
+ modem passthrough nse codec g711ulaw
+ session target ipv4:10.57.228.4
+ voice-class codec 1  
+ voice-class h323 1
+ ip qos dscp cs3 signaling
+ no vad
+!
+dial-peer voice 411 voip
+ preference 2
+ destination-pattern 7175429410$
+ modem passthrough nse codec g711ulaw
+ session target ipv4:10.225.228.8
+ voice-class codec 1  
+ voice-class h323 1
+ ip qos dscp cs3 signaling
+ no vad
+!
+dial-peer voice 102 voip
+ preference 3
+ destination-pattern 7175429...$
+ modem passthrough nse codec g711ulaw
+ session target ipv4:10.57.228.6
+ voice-class codec 1  
+ voice-class h323 1
+ ip qos dscp cs3 signaling
+ no vad
+!
+dial-peer voice 103 voip
+ preference 4
+ destination-pattern 7175429...$
+ modem passthrough nse codec g711ulaw
+ session target ipv4:10.225.228.9
+ voice-class codec 1  
+ voice-class h323 1
+ ip qos dscp cs3 signaling
+ no vad
+!
+dial-peer voice 276 pots
+ description fax 2
+ service mgcpapp
+ destination-pattern 7175429276
+ port 0/2/1
+!
+dial-peer voice 289 pots
+ description Guarita
+ service mgcpapp
+ destination-pattern 7175429289
+ port 0/2/3
+!
+dial-peer voice 270 pots
+ description Tesouraria
+ service mgcpapp
+ destination-pattern 7175429270
+ port 0/2/2
+!
+!
+dial-peer hunt 2
+num-exp 2.. 71754292..
+num-exp 4.. 71754294..
+gateway 
+ media-inactivity-criteria all
+ timer receive-rtcp 10
+ timer receive-rtp 300
+!
+!
+!
+gatekeeper
+ shutdown
+!
+!
+call-manager-fallback
+ max-conferences 8 gain -6
+ transfer-system full-consult
+ timeouts interdigit 5
+ ip source-address 10.217.125.129 port 2000
+ max-ephones 58
+ max-dn 200
+ system message primary OPERANDO EM CONTIGENCIA
+ dialplan-pattern 1 7175429... extension-length 3
+ moh enable-g711 "flash:/itau.wav"
+ multicast moh 239.1.1.1 port 16384 route 10.217.125.129 10.217.125.224
+ time-zone 17
+ time-format 24
+ date-format dd-mm-yy
+!
+!
+ vstack
+banner login C
+========================================================================
+                            2911  RIB015429
+========================================================================
+                                ATENCAO
+    ESTE EQUIPAMENTO E DE ACESSO RESTRITO. QUALQUER TIPO DE CONEXAO
+      NESTA MAQUINA SERA AUTOMATICAMENTE MONITORADA E REGISTRADA.
+  USUARIOS QUE NAO POSSUEM PERMISSAO DE ACESSO DEVERAO DESCONECTAR-SE.
+------------------------------------------------------------------------
+                              ATTENTION
+               THIS IS A RESTRICTED ACCESS EQUIPMENT.
+             ANY CONNECTIONS ARE MONITORED AND LOGGED.
+                UNAUTHORIZED USERS MUST DISCONNECT.
+========================================================================
+
+!
+line con 0
+! 
+line aux 0
+!
+line 2
+ no activation-cha   racter
+ no exec
+ transport preferred none
+ transport output lat pad telnet rlogin lapb-ta mop udptn v120 ssh
+ stopbits 1
+line vty 0 4
+!
+!
+scheduler allocate 20000 1000
+ntp update-calendar
+ntp server 186.238.42.107 prefer
+ntp server 189.57.97.43
+!
+end
